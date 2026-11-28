@@ -208,7 +208,7 @@ screen('match', {
         '</div>' +
         '<div class="mMeta">🗓️ ' + esc(dayTxt) + ' • ' + esc(kick) + '</div>' +
         (D && D.live && D.live.stale ? '<div class="muted tiny" id="mLiveNote" style="margin-top:6px">⚠️ نتيجة البطولة من نسخة محفوظة — التفاصيل تحت بتتحدّث من المصدر لو متاح.</div>' : '<div class="muted tiny" id="mLiveNote" style="margin-top:6px"></div>') +
-        '<div class="mActions"><button class="btn secondary" type="button" data-share data-share-title="' + esc(m.home.name + ' × ' + m.away.name) + '" data-share-text="مباراة ' + esc(m.home.name) + ' ضد ' + esc(m.away.name) + ' — ' + esc(LN[l]) + ' على SNACES FOOTBALL">🔗 مشاركة المباراة</button></div>' +
+        '<div class="mActions"><a class="btn primary" href="#/studio?l=' + l + '&id=' + m.id + '">🎬 استوديو التحليل</a><button class="btn secondary" type="button" data-share data-share-title="' + esc(m.home.name + ' × ' + m.away.name) + '" data-share-text="مباراة ' + esc(m.home.name) + ' ضد ' + esc(m.away.name) + ' — ' + esc(LN[l]) + ' على SNACES FOOTBALL">🔗 مشاركة المباراة</button></div>' +
       '</div>' +
       fold('📊 مقارنة الفريقين', '<div class="cmpGrid">' +
         '<div class="cmpCell"><small>الترتيب</small><b>' + (A ? A.pos : '—') + '</b><span>' + (B ? B.pos : '—') + '</span></div>' +
