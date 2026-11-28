@@ -2,6 +2,7 @@
 /* ============ تشغيل التطبيق ============ */
 (function () {
   initTheme();
+  if (typeof initClubTheme === 'function') initClubTheme();
 
   /* تثبيت التطبيق على الموبايل (PWA) */
   window.addEventListener('beforeinstallprompt', e => {

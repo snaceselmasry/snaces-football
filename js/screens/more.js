@@ -22,6 +22,10 @@ screen('more', {
         <a class="btn ${u ? 'secondary' : 'primary'}" href="#/account">${u ? 'افتح حسابي' : 'إنشاء حساب'}</a>
       </div>
 
+      ${group('🎨 هويتك', [
+        ['#/clubtheme', '🎨 ثيم فريقك', (typeof clubName === 'function' ? clubName(store.get('snaces_club', 'default')) : 'ألوان التطبيق بألوان ناديك')]
+      ])}
+
       ${group('⭐ متابعاتك', [
         ['#/favorites', '⭐ المفضلة', 'بطولات وأندية ومنتخبات اخترتها'],
         ['#/notifications', '🔔 إشعارات المباريات', (typeof NOTIFY !== 'undefined' && NOTIFY.unread()) ? NOTIFY.unread() + ' جديد' : 'بداية ونتيجة فرقك'],
