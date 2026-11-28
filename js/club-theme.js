@@ -107,6 +107,103 @@ function lumOf(hex) {
   return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
 }
 
+/* ---------- بالِت كامل مشتق من لون النادي ----------
+   اللون الأساسي + الخلفية والبطاقات والحدود بنفس درجة اللون، ودرجة ثانوية (lime)
+   ولون الكتابة فوق اللون الأساسي بيتحسب بالتباين عشان يفضل مقروء. */
+function hexToHsl(hex) {
+  let h = String(hex || '').replace('#', '');
+  if (h.length === 3) h = h.split('').map(x => x + x).join('');
+  const r = parseInt(h.slice(0, 2), 16) / 255;
+  const g = parseInt(h.slice(2, 4), 16) / 255;
+  const b = parseInt(h.slice(4, 6), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let hue = 0;
+  if (d) {
+    if (mx === r) hue = ((g - b) / d) % 6;
+    else if (mx === g) hue = (b - r) / d + 2;
+    else hue = (r - g) / d + 4;
+    hue *= 60;
+    if (hue < 0) hue += 360;
+  }
+  const l = (mx + mn) / 2;
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  return { h: hue, s: Math.min(1, s), l };
+}
+function hslCss(h, s, l) {
+  return 'hsl(' + ((Math.round(h) % 360) + 360) % 360 + ' ' + Math.round(Math.max(0, Math.min(1, s)) * 100) +
+    '% ' + Math.round(Math.max(0, Math.min(1, l)) * 100) + '%)';
+}
+/* لون الواجهة المناسب للثيم: الغوامق تتفتّح شوية، والفاتحة تتغمّق شوية */
+function accentOf(hex, mode) {
+  const c = hexToHsl(hex);
+  let { h, s, l } = c;
+  if (mode === 'dark') {
+    if (l < 0.32) { l = 0.58; s = Math.max(0.30, s * 0.95); }
+    if (s < 0.10 && l > 0.92) l = 0.88;
+  } else {
+    if (l > 0.62) { l = 0.37; s = Math.max(0.45, s); }
+    if (s < 0.10) { s = 0.06; l = Math.min(l, 0.34); }
+  }
+  return { h, s, l };
+}
+function hslLum(h, s, l) {
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const lin = (v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * lin(f(0)) + 0.7152 * lin(f(8)) + 0.0722 * lin(f(4));
+}
+function paletteFor(a, mode) {
+  const { h, s, l } = a;
+  const sf = Math.min(0.30, 0.05 + s * 0.45);
+  const lum = hslLum(h, s, l);
+  /* لون الكتابة فوق لون النادي: الأوضح تبايُنًا، بشرط ميبقاش الفرق بسيط */
+  const ratioW = 1.05 / (lum + 0.05);
+  const ratioK = (lum + 0.05) / 0.065;
+  const ink = (ratioK > ratioW + 1.2 || ratioW < 3) ? '#052014' : '#ffffff';
+  if (mode === 'dark') {
+    return {
+      green: hslCss(h, s, l),
+      lime: s < 0.12 ? hslCss(h, s, Math.min(0.95, l + 0.16))
+        : hslCss(h + 26, s * 0.85 + 0.12, Math.min(0.9, l + 0.08)),
+      bg: hslCss(h, sf * 0.55, 0.05),
+      panel: hslCss(h, sf * 0.85, 0.105),
+      panel2: hslCss(h, sf * 0.85, 0.15),
+      line: hslCss(h, sf * 0.75, 0.245),
+      onBrand: ink
+    };
+  }
+  return {
+    green: hslCss(h, s, l),
+    lime: s < 0.12 ? hslCss(h, s, Math.max(0.2, l + 0.16))
+      : hslCss(h + 26, s * 0.9 + 0.06, Math.max(0.24, l - 0.05)),
+    bg: hslCss(h, sf * 0.45, 0.965),
+    panel: '#ffffff',
+    panel2: hslCss(h, sf * 0.5, 0.925),
+    line: hslCss(h, sf * 0.45, 0.82),
+    onBrand: ink
+  };
+}
+function applyClubPalette(c) {
+  const d = paletteFor(accentOf(c.green, 'dark'), 'dark');
+  const li = paletteFor(accentOf(c.green, 'light'), 'light');
+  const grad = (color) => 'linear-gradient(135deg,' + color + ' 0%,color-mix(in srgb,' + color +
+    ' 72%,#000) 62%,color-mix(in srgb,' + color + ' 52%,#000) 100%)';
+  let st = document.getElementById('clubVars');
+  if (!st) {
+    st = document.createElement('style');
+    st.id = 'clubVars';
+    document.head.appendChild(st);
+  }
+  st.textContent =
+    ':root{--green:' + d.green + ';--lime:' + d.lime + ';--bg:' + d.bg + ';--panel:' + d.panel +
+    ';--panel2:' + d.panel2 + ';--line:' + d.line + ';--on-brand:' + d.onBrand + ';--brand-grad:' + grad(d.green) + '}\n' +
+    ':root[data-theme="light"]{--green:' + li.green + ';--lime:' + li.lime + ';--bg:' + li.bg + ';--panel:' + li.panel +
+    ';--panel2:' + li.panel2 + ';--line:' + li.line + ';--on-brand:' + li.onBrand + ';--brand-grad:' + grad(li.green) + '}\n' +
+    ':root[data-theme="light"] body{background:radial-gradient(ellipse at 85% -10%,color-mix(in srgb,var(--green) 16%,transparent) 0,transparent 40%),var(--bg)}\n' +
+    ':root[data-theme="light"] .topbar{background:color-mix(in srgb,var(--bg) 93%,transparent)}\n';
+}
+
 function clubLogoOn() {
   try { return store.get('snaces_club_logo', '1') !== '0'; } catch (e) { return true; }
 }
@@ -131,14 +228,18 @@ function applyClubBranding(c) {
 }
 
 function applyClubTheme(id, silent) {
-  const c = CLUBS.find(x => x.id === id) || CLUBS[0];
-  const r = document.documentElement.style;
-  r.setProperty('--green', c.green);
-  r.setProperty('--lime', c.lime);
-  /* تدرّج الأزرار والعناوين بيتبني من نفس لون النادي */
-  r.setProperty('--brand-grad', 'linear-gradient(135deg,' + c.green + ' 0%,color-mix(in srgb,' + c.green +
-    ' 62%,' + c.lime + ') 62%,color-mix(in srgb,' + c.green + ' 74%,#000) 100%)');
-  r.setProperty('--on-brand', lumOf(c.green) > 0.42 ? '#052014' : '#ffffff');
+    const c = CLUBS.find(x => x.id === id) || CLUBS[0];
+
+  /* نادي لونه الأساسي أسود/رمادي؟ بناخد لونه الثانوي الملوّن كلون واجهة */
+  let base = c.green;
+  const h0 = hexToHsl(c.green);
+  if (h0.s < 0.12 && h0.l < 0.34) {
+    const h2 = hexToHsl(c.lime);
+    if (h2.s >= 0.35) base = c.lime;
+  }
+
+  /* بالِت كامل للثيمين مبني على لون النادي (الأساسي + الأسطح + الحدود + التباين) */
+  applyClubPalette({ id: c.id, green: base });
   document.documentElement.setAttribute('data-club', c.id);
   try { store.set('snaces_club', c.id); } catch (e) { }
   try { applyClubBranding(c); } catch (e) { }

@@ -560,3 +560,21 @@ html[data-tv="1"] .stFormTxt{font-size:13px}
 .anProg{height:8px;border-radius:8px;background:var(--panel2);overflow:hidden;margin-top:10px}
 .anProg i{display:block;height:100%;width:0;background:var(--brand-grad);transition:width .15s linear}
 .anVid{width:100%;max-height:520px;border-radius:12px;background:#000;display:block;margin:0 auto}
+
+/* ---------- تنسيق الأسطح والحدود على لون النادي ----------
+   الأسطح الخضراء القديمة بقت مشتقة من --green/--lime فهي بتتبدل مع النادي تلقائيًا */
+.tag{background:color-mix(in srgb,var(--green) 16%,var(--panel));color:color-mix(in srgb,var(--green) 72%,var(--text))}
+.status{background:color-mix(in srgb,var(--green) 14%,var(--panel2));color:color-mix(in srgb,var(--green) 55%,var(--text))}
+th{background:color-mix(in srgb,var(--panel) 84%,#000)}
+tbody tr:hover{background:color-mix(in srgb,var(--green) 9%,var(--panel))}
+.lessonPick.active,.answer.correct{background:color-mix(in srgb,var(--green) 15%,var(--panel));border-color:color-mix(in srgb,var(--green) 55%,var(--line))}
+.tip{background:color-mix(in srgb,var(--lime) 12%,var(--panel));border-right-color:var(--lime)}
+.win{background:color-mix(in srgb,var(--green) 18%,transparent)}
+.control:focus,.lessonPick:focus-visible{outline-color:var(--green)}
+.pick.top{box-shadow:0 0 24px color-mix(in srgb,var(--green) 16%,transparent)}
+.course:hover,.kpi:hover{border-color:color-mix(in srgb,var(--green) 60%,var(--line))}
+html[data-theme="light"] .status{color:color-mix(in srgb,var(--green) 75%,#062015)}
+html[data-theme="light"] .tag{color:color-mix(in srgb,var(--green) 85%,#062015)}
+html[data-theme="light"] tbody tr:hover{background:color-mix(in srgb,var(--green) 8%,#fff)}
+html[data-theme="light"] th{background:color-mix(in srgb,var(--green) 8%,#fff)}
+html[data-theme="light"] .primary{color:var(--on-brand,#fff)}
