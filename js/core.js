@@ -496,7 +496,13 @@ function setTheme(t) {
     ? `<svg ${IC}><path d="M20 14.4A8.4 8.4 0 1 1 9.6 4a6.9 6.9 0 0 0 10.4 10.4z"/></svg>`
     : `<svg ${IC}><circle cx="12" cy="12" r="4.1"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>`;
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = t === 'light' ? '#f3f8f5' : '#07130f';
+  /* لو مختار نادي، شريط المتصفح يفضل بلون النادي */
+  let clubColor = null;
+  try {
+    const cid = document.documentElement.getAttribute('data-club');
+    if (cid && cid !== 'default') clubColor = (CLUBS.find(c => c.id === cid) || {}).green || null;
+  } catch (e) { }
+  if (m) m.content = clubColor || (t === 'light' ? '#f3f8f5' : '#07130f');
 }
 function initTheme() { setTheme(store.get('snaces_theme', 'dark')); }
 
