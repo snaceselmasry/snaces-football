@@ -367,6 +367,72 @@
   }
 
   /* ---------- صفحة الفريق: أرقام الموسم + مبارياته ---------- */
+  /* ---------- تحليل موسمي للفريق (من أرقام البطولة) ---------- */
+  function teamReport(D, T, teamName) {
+    const rows = (D.standings || []).filter(r => num(r.p) > 0);
+    const mean = (key) => rows.length ? rows.reduce((a, r) => a + num(r[key]) / Math.max(1, num(r.p)), 0) / rows.length : 0;
+    const avgGf = mean('gf'), avgGa = mean('ga');
+    /* مش بنعتمد على D.kind: البطولات المباشرة بترجع كائن من غير النوع.
+       وبنستثني البطولات القارية والكؤوس — مبارياتها مش دوري ذهاب وإياب. */
+    const INTL = ['CL', 'UEL', 'UECL', 'LIB', 'SUDA', 'ARBCL', 'ASIAN', 'AFCON', 'GULF', 'ARB', 'CWC'];
+    const isLeague = rows.length >= 8 && !rows.some(r => r.group) && INTL.indexOf(D.code) < 0;
+    const totalGames = isLeague ? (rows.length - 1) * 2 : 0;
+
+    let proj = null;
+    if (isLeague && T.row) {
+      const arr = rows.map(r => {
+        const p = Math.max(1, num(r.p));
+        return { id: String(r.team.id), v: num(r.pts) + (num(r.pts) / p) * Math.max(0, totalGames - p) };
+      }).sort((a, b) => b.v - a.v);
+      const i = arr.findIndex(x => x.id === String(T.tid));
+      if (i >= 0) proj = { pos: i + 1, pts: Math.round(arr[i].v), left: Math.max(0, totalGames - Math.max(1, num(T.row.p))) };
+    }
+
+    const pos = T.row ? num(T.row.pos) : null;
+    const headline = pos == null ? ''
+      : pos === 1 ? 'متصدّر البطولة — الفريق اللي الكل بيطارده'
+      : pos <= 4 ? 'في منطقة دوري الأبطال على الورق'
+      : pos <= 6 ? 'في منطقة البطولات الأوروبية'
+      : pos >= Math.max(3, rows.length - 2) ? 'قريب من منطقة الهبوط — كل نقطة بتفرق'
+      : 'في المنطقة الدافئة — موسم عادي لحد دلوقتي';
+
+    const upPct = (v, base) => Math.round((v / base - 1) * 100);
+    const dnPct = (v, base) => Math.round((1 - v / base) * 100);
+
+    const strengths = list([
+      T.atkRank && T.atkRank <= 3 ? 'من أقوى ٣ هجمات في البطولة (' + fx(T.gpm) + ' هدف/مباراة)' : null,
+      T.defRank && T.defRank <= 3 ? 'من أقوى ٣ دفاعات (' + fx(T.cpm) + ' هدف/مباراة)' : null,
+      avgGf && T.gpm > avgGf * 1.15 ? 'بيسجل أعلى من متوسط البطولة بـ' + upPct(T.gpm, avgGf) + '%' : null,
+      avgGa && T.cpm < avgGa * 0.85 ? 'بيستقبل أقل من متوسط البطولة بـ' + dnPct(T.cpm, avgGa) + '%' : null,
+      T.cs >= 3 ? T.cs + ' مباراة بشباك نظيفة' : null,
+      T.home.n >= 3 && pct(T.home.w, T.home.n) >= 55 ? 'أرضه حصن: ' + pct(T.home.w, T.home.n) + '% فوز' : null
+    ]).slice(0, 4);
+
+    const weaknesses = list([
+      avgGf && T.gpm < avgGf * 0.85 ? 'هجومه أقل من متوسط البطولة بـ' + dnPct(T.gpm, avgGf) + '%' : null,
+      avgGa && T.cpm > avgGa * 1.15 ? 'بيستقبل أعلى من متوسط البطولة بـ' + upPct(T.cpm, avgGa) + '%' : null,
+      T.fs >= 3 ? 'فشل في التسجيل في ' + T.fs + ' مباراة' : null,
+      T.away.n >= 3 && pct(T.away.w, T.away.n) < 30 ? 'بره أرضه: ' + T.away.w + ' فوز من ' + T.away.n : null,
+      proj && pos && proj.pos > pos + 1 ? 'الإيقاع الحالي بيوديه لمركز ' + proj.pos + ' — أقل من مكانه' : null
+    ]).slice(0, 4);
+
+    const tips = list([
+      T.cpm >= 1.3 ? 'تقليل الأهداف المستقبلة أولوية: تمركز الدفاع والكرات الثابتة' : null,
+      T.gpm <= 1.1 ? 'محتاج مصدر أهداف تاني غير المهاجم الأساسي' : null,
+      T.away.n >= 3 && pct(T.away.w, T.away.n) < 33 ? 'خطة بره أرضه: يلعب على المرتدة مش على الاستحواذ' : null,
+      T.cs <= 1 && T.sample >= 3 ? 'الضغط العالي مش جايب نتيجة — جرّب كتلة منخفضة' : null,
+      proj && pos && proj.pos < pos ? 'الإيقاع أحسن من المركز — كمّل بنفس التشكيل' : null
+    ]).slice(0, 3);
+
+    return {
+      headline, proj, style: styleOf(T, teamName),
+      strengths: strengths.length ? strengths : ['الأرقام الموسمية لسه قليلة — التحليل بيبان أكتر مع تقدم الموسم'],
+      weaknesses: weaknesses.length ? weaknesses : ['مفيش ضعف واضح في الأرقام لحد دلوقتي'],
+      tips: tips.length ? tips : ['حافظ على نفس الإيقاع وقلّل الأخطاء الفردية'],
+      avgGf, avgGa
+    };
+  }
+
   async function renderTeamView(q, el) {
     const tid = String(q.team);
     const order = LN[q.l] ? [q.l].concat(Object.keys(LN).filter(x => x !== q.l)) : Object.keys(LN);
@@ -392,6 +458,7 @@
     const up = all.filter(x => Date.parse(x.date) >= now - 3 * 3600e3).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
     const done = all.filter(x => Date.parse(x.date) < now - 3 * 3600e3).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
     const isFav = (() => { try { return ACC.inFav('k', { id: tid }); } catch (e) { return false; } })();
+    const R = teamReport(D, T, ar || team.name);
 
     const row = (x) => {
       const home = String(x.home.id) === tid;
@@ -425,6 +492,25 @@
         ${kpi('النقاط', T.row ? T.row.pts : '—', 'green')}
         ${kpi('أهداف/مباراة', fx(T.gpm))}
         ${kpi('مستقبلة/مباراة', fx(T.cpm))}
+      </div>
+
+      <div class="stCard">
+        <div class="stHead">🔎 تحليل الفريق <small>موسمي · من أرقام البطولة</small></div>
+        <p class="anStyle">${esc(R.style)}</p>
+        ${R.headline ? '<p class="anVerdict">' + esc(R.headline) + '</p>' : ''}
+        <div class="anCols">
+          <div class="anCol"><b>✅ نقاط القوة</b><ul>${R.strengths.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>
+          <div class="anCol"><b>⚠️ نقاط الضعف</b><ul>${R.weaknesses.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>
+        </div>
+        ${R.proj ? `<div class="anProj">
+          <div><small>توقع نهاية الموسم</small><b>#${R.proj.pos}</b></div>
+          <div><small>على نفس الإيقاع</small><b>${R.proj.pts} نقطة</b></div>
+          <div><small>فاضل</small><b>${R.proj.left} مباراة</b></div>
+        </div>` : ''}
+        <div class="anTips">
+          <b>🎯 مفاتيح التحسن</b>
+          <ul>${R.tips.map(x => '<li>' + esc(x) + '</li>').join('')}</ul>
+        </div>
       </div>
 
       <div class="stCard" style="margin-top:12px">

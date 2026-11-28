@@ -1,5 +1,5 @@
 /* SNACES FOOTBALL — service worker */
-const CACHE = 'snaces-v105';
+const CACHE = 'snaces-v108';
 const CORE = [
   './',
   './index.html',
