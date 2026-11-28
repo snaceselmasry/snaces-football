@@ -280,7 +280,8 @@
               (B ? '<small>المركز ' + B.pos + ' • ' + B.pts + ' نقطة</small>' : '') + '</div>' +
           '</div>' +
           '<div class="stTools">' +
-            '<button class="btn primary" type="button" id="stTv">📺 وضع التلفزيون</button>' +
+            '<a class="btn primary" href="#/analyst?l=' + l + '&id=' + m.id + '">🤖 محلل الأداء AI</a>' +
+            '<button class="btn secondary" type="button" id="stTv">📺 وضع التلفزيون</button>' +
             '<button class="btn secondary" type="button" id="stFull">⛶ ملء الشاشة</button>' +
             '<button class="btn secondary" type="button" id="stPrint">🖨️ نسخة ورقية</button>' +
           '</div>' +

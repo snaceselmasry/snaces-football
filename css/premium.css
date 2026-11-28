@@ -541,3 +541,22 @@ html[data-tv="1"] .stFormTxt{font-size:13px}
   .stPitch .xiP b{color:#062015;text-shadow:none}
   .stPts li{color:#000}
 }
+
+/* ---------- محلل الأداء + فيديو تيك توك ---------- */
+.anHeadline{font-size:16px;font-weight:800;line-height:1.6;margin:0;color:var(--text)}
+.anP{font-size:13px;line-height:1.8;margin:0 0 8px;color:color-mix(in srgb,var(--text) 90%,transparent)}
+.anP:last-child{margin-bottom:0}
+.anTwo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.anTwo{grid-template-columns:1fr}}
+.anT{display:block;font-size:12px;font-weight:800;color:var(--green);margin-bottom:6px}
+.anUl{margin:0;padding-inline-start:18px;display:grid;gap:6px;font-size:12.5px;line-height:1.7}
+.anUl li::marker{color:var(--green)}
+.anScene{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.anScene:last-child{border-bottom:0}
+.anSceneNo{flex:0 0 24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:800;background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.anScene b{font-size:12.5px;display:block}
+.anScene p{margin:2px 0 0;font-size:12px;line-height:1.65;color:var(--muted)}
+.anBig{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:2px 8px}
+.anProg{height:8px;border-radius:8px;background:var(--panel2);overflow:hidden;margin-top:10px}
+.anProg i{display:block;height:100%;width:0;background:var(--brand-grad);transition:width .15s linear}
+.anVid{width:100%;max-height:520px;border-radius:12px;background:#000;display:block;margin:0 auto}

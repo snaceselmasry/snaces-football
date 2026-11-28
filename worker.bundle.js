@@ -2181,6 +2181,56 @@ async function roomApi(request, env, a, url) {
   }
   return json2({ error: "not-found" }, 404);
 }
+var ANALYST_SYS = `انت محلل أداء كروي محترف بيكتب بالعربي المبسط وبيفهم أرقام المباريات.
+` + `هتستلم ملخص بيانات مباراة (ترتيب، فورمة، أهداف، استحواذ، xG، غيابات، مواجهات).
+` + `ردك لازم يكون JSON صحيح فقط بدون أي شرح أو Markdown بالشكل ده بالحرف:
+` + '{"headline":"سطر واحد قوي للمحلل","playStyle":{"home":"...","away":"..."},' + '"strengths":{"home":["..."],"away":["..."]},"weaknesses":{"home":["..."],"away":["..."]},' + '"keyBattles":["..."],"plan":["..."],"watch":["..."],' + '"scenarios":[{"label":"...","prob":"45%"}],' + `"tiktok":{"hook":"...","scenes":[{"title":"...","line":"...","big":"..."}],"caption":"...","hashtags":["#..."]}}
+` + "قواعد: كل رقم تذكره لازم يكون موجود في البيانات وماتخترعش أرقام. جمل قصيرة (أقل من 120 حرف) عشان تنفع فيديو. " + "سكربت التيك توك من 5 لـ 7 مشاهد، وأول مشهد Hook قوي في 3 ثواني.";
+async function analystApi(request, env) {
+  if (throttled("ai:" + clientIp(request), 6, 60000))
+    return json2({ error: "slow-down" }, 429);
+  const key = env.ZAI_API_KEY || env.OPENAI_API_KEY;
+  if (!key)
+    return json2({ error: "ai-not-configured" }, 501);
+  const body = await request.json().catch(() => null) || {};
+  const brief = String(body.brief || "").slice(0, 14000);
+  if (brief.length < 80)
+    return json2({ error: "brief-too-short" }, 400);
+  const base = String(env.ZAI_API_BASE || env.AI_BASE_URL || "https://api.z.ai/api/paas/v4").replace(/\/+$/, "");
+  const model = env.AI_MODEL || "glm-4-flash";
+  let res;
+  try {
+    res = await fetch(base + "/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + key },
+      body: JSON.stringify({
+        model,
+        temperature: 0.5,
+        max_tokens: 2200,
+        response_format: { type: "json_object" },
+        messages: [{ role: "system", content: ANALYST_SYS }, { role: "user", content: brief }]
+      })
+    });
+  } catch (e) {
+    return json2({ error: "ai-unreachable" }, 502);
+  }
+  if (!res.ok)
+    return json2({ error: "ai-upstream", status: res.status }, 502);
+  const data = await res.json().catch(() => null);
+  const ch = data && data.choices && data.choices[0];
+  const txt = ch && ch.message && ch.message.content;
+  if (!txt)
+    return json2({ error: "ai-empty" }, 502);
+  let out = null;
+  try {
+    out = JSON.parse(String(txt).replace(/^```(?:json)?/i, "").replace(/```\s*$/, "").trim());
+  } catch (e) {
+    return json2({ error: "ai-bad-json" }, 502);
+  }
+  if (!out || !out.tiktok)
+    return json2({ error: "ai-bad-shape" }, 502);
+  return json2({ ok: true, model, engine: "ai", data: out });
+}
 async function api(request, env, a) {
   const url = new URL(request.url);
   const mutation = request.method !== "GET" && request.method !== "HEAD";
@@ -2195,6 +2245,8 @@ async function api(request, env, a) {
     if (throttled("acct:" + clientIp(request), 90, 60000))
       return json2({ error: "slow-down" }, 429);
   }
+  if (url.pathname === "/api/analyst" && request.method === "POST")
+    return analystApi(request, env);
   if (url.pathname.startsWith("/api/room"))
     return roomApi(request, env, a, url);
   if (url.pathname === "/api/auth/google" && request.method === "POST") {

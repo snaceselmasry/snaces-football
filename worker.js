@@ -559,6 +559,52 @@ async function roomApi(request, env, a, url) {
   return json({ error: 'not-found' }, 404);
 }
 
+/* ---------- محلل الأداء بالذكاء الاصطناعي (مفتاح المالك على السيرفر بس) ---------- */
+const ANALYST_SYS = 'انت محلل أداء كروي محترف بيكتب بالعربي المبسط وبيفهم أرقام المباريات.\n' +
+  'هتستلم ملخص بيانات مباراة (ترتيب، فورمة، أهداف، استحواذ، xG، غيابات، مواجهات).\n' +
+  'ردك لازم يكون JSON صحيح فقط بدون أي شرح أو Markdown بالشكل ده بالحرف:\n' +
+  '{"headline":"سطر واحد قوي للمحلل","playStyle":{"home":"...","away":"..."},' +
+  '"strengths":{"home":["..."],"away":["..."]},"weaknesses":{"home":["..."],"away":["..."]},' +
+  '"keyBattles":["..."],"plan":["..."],"watch":["..."],' +
+  '"scenarios":[{"label":"...","prob":"45%"}],' +
+  '"tiktok":{"hook":"...","scenes":[{"title":"...","line":"...","big":"..."}],"caption":"...","hashtags":["#..."]}}\n' +
+  'قواعد: كل رقم تذكره لازم يكون موجود في البيانات وماتخترعش أرقام. جمل قصيرة (أقل من 120 حرف) عشان تنفع فيديو. ' +
+  'سكربت التيك توك من 5 لـ 7 مشاهد، وأول مشهد Hook قوي في 3 ثواني.';
+
+async function analystApi(request, env) {
+  if (throttled('ai:' + clientIp(request), 6, 60000)) return json({ error: 'slow-down' }, 429);
+  const key = env.ZAI_API_KEY || env.OPENAI_API_KEY;
+  if (!key) return json({ error: 'ai-not-configured' }, 501);
+  const body = (await request.json().catch(() => null)) || {};
+  const brief = String(body.brief || '').slice(0, 14000);
+  if (brief.length < 80) return json({ error: 'brief-too-short' }, 400);
+  const base = String(env.ZAI_API_BASE || env.AI_BASE_URL || 'https://api.z.ai/api/paas/v4').replace(/\/+$/, '');
+  const model = env.AI_MODEL || 'glm-4-flash';
+  let res;
+  try {
+    res = await fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({
+        model: model, temperature: 0.5, max_tokens: 2200,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: ANALYST_SYS }, { role: 'user', content: brief }]
+      })
+    });
+  } catch (e) { return json({ error: 'ai-unreachable' }, 502); }
+  if (!res.ok) return json({ error: 'ai-upstream', status: res.status }, 502);
+  const data = await res.json().catch(() => null);
+  const ch = data && data.choices && data.choices[0];
+  const txt = ch && ch.message && ch.message.content;
+  if (!txt) return json({ error: 'ai-empty' }, 502);
+  let out = null;
+  try {
+    out = JSON.parse(String(txt).replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim());
+  } catch (e) { return json({ error: 'ai-bad-json' }, 502); }
+  if (!out || !out.tiktok) return json({ error: 'ai-bad-shape' }, 502);
+  return json({ ok: true, model: model, engine: 'ai', data: out });
+}
+
 async function api(request, env, a) {
   const url = new URL(request.url);
   /* أي طلب بيغيّر حاجة لازم يكون من نفس أصل الموقع (ما عدا cron الإشعارات بمفتاحه) */
@@ -575,6 +621,7 @@ async function api(request, env, a) {
       url.pathname.startsWith('/api/push') || url.pathname === '/api/account/delete')) {
     if (throttled('acct:' + clientIp(request), 90, 60000)) return json({ error: 'slow-down' }, 429);
   }
+  if (url.pathname === '/api/analyst' && request.method === 'POST') return analystApi(request, env);
   if (url.pathname.startsWith('/api/room')) return roomApi(request, env, a, url);
 
   if (url.pathname === '/api/auth/google' && request.method === 'POST') {
