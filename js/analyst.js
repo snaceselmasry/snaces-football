@@ -288,9 +288,187 @@
     c.fillText('@snacesfootball', W / 2, H - 46);
   }
 
+  /* ---------- فهرس الفرق: بحث + مفضلات ---------- */
+  const crestOf = (id, size) => 'https://imagecache.365scores.com/image/upload/f_png,w_' + (size || 40) +
+    ',h_' + (size || 40) + ',c_limit,q_auto:eco/v1/Competitors/' + id;
+  const normTxt = (s) => String(s || '').toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ').trim();
+  let TEAMS = null;
+  function arNames() {
+    const m = {};
+    try { (typeof CLUBS !== 'undefined' ? CLUBS : []).forEach(c => { if (c.cid) m[String(c.cid)] = c.name; }); } catch (e) { }
+    return m;
+  }
+  async function loadTeams() {
+    if (TEAMS) return TEAMS;
+    const r = await fetch('data/teams.json').then(x => (x.ok ? x.json() : null)).catch(() => null);
+    TEAMS = (r || []).map(x => ({ id: String(x[0]), name: x[1], code: x[2] }));
+    return TEAMS;
+  }
+  const favTeams = () => { try { return (ACC.favs().k || []); } catch (e) { return []; } };
+
+  /* ---------- الصفحة الرئيسية: مفضلاتك + بحث في كل الفرق ---------- */
+  async function renderHomeView(el) {
+    const ar = arNames();
+    const favs = favTeams();
+    const chips = favs.map(t => `<a class="anChip" href="#/analyst?team=${encodeURIComponent(t.id)}&l=${encodeURIComponent(t.league || 'PL')}">
+        <img src="${esc(t.crest || crestOf(t.id, 40))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+        <span>${esc(ar[t.id] || t.name)}</span></a>`).join('');
+
+    el.innerHTML = `
+      <div class="anHero">
+        <span class="anHeroTag">🤖 محلل الأداء</span>
+        <h2>تحليل مباريات فريقك</h2>
+        <p class="muted small">اختار فريق من مفضلاتك أو ابحث عنه — هتشوف مبارياته وتحليل جاهز لكل مباراة: خطة لعب، قوة، ضعف، مفاتيح، وسكربت فيديو تيك توك.</p>
+        <div class="anSearchWrap">
+          <input id="anSearch" class="control search anSearch" type="search" placeholder="ابحث عن فريق… مثال: مانشستر، الأهلي، Milan" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="stCard">
+        <div class="stHead">⭐ مفضلاتك <small>${favs.length ? favs.length + ' فريق' : 'فاضية'}</small></div>
+        ${chips ? `<div class="anChips">${chips}</div>` : `<p class="muted small" style="margin:0">مفيش فرق في المفضلة لسه. ابحث فوق، افتح الفريق، واضغط ⭐ عشان يظهر هنا.</p>`}
+      </div>
+
+      <div id="anRes"></div>`;
+
+    const input = $('#anSearch', el), res = $('#anRes', el);
+    const teams = await loadTeams();
+    const box = (html) => { res.innerHTML = html ? '<div class="stCard">' + html + '</div>' : ''; };
+
+    const search = () => {
+      const qs = normTxt(input.value);
+      if (qs.length < 2) {
+        box('<p class="muted small" style="margin:0;text-align:center">اكتب حرفين على الأقل للبحث في ' + teams.length + ' فريق.</p>');
+        return;
+      }
+      const hits = teams.filter(t => normTxt(t.name).includes(qs) || normTxt(ar[t.id] || '').includes(qs))
+        .sort((a, b) => {
+          const sa = normTxt(ar[a.id] || '').startsWith(qs) || normTxt(a.name).startsWith(qs) ? 0 : 1;
+          const sb = normTxt(ar[b.id] || '').startsWith(qs) || normTxt(b.name).startsWith(qs) ? 0 : 1;
+          return sa - sb;
+        }).slice(0, 40);
+      if (!hits.length) {
+        box('<p class="muted small" style="margin:0;text-align:center">مفيش فريق بالاسم ده. جرّب الاسم بالإنجليزي كمان.</p>');
+        return;
+      }
+      box('<div class="stHead">نتايج البحث <small>' + hits.length + '</small></div><div class="anList">' +
+        hits.map(t => `<a class="anRow" href="#/analyst?team=${encodeURIComponent(t.id)}&l=${encodeURIComponent(t.code)}">
+          <img class="anCrest" src="${esc(crestOf(t.id, 40))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+          <span class="anRowMain"><b>${esc(ar[t.id] || t.name)}</b><small>${esc(ar[t.id] ? t.name : '')}</small></span>
+          <span class="anLeague">${esc(LN[t.code] || t.code)}</span></a>`).join('') + '</div>');
+    };
+
+    let tm = null;
+    input.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(search, 120); });
+    search();
+  }
+
+  /* ---------- صفحة الفريق: أرقام الموسم + مبارياته ---------- */
+  async function renderTeamView(q, el) {
+    const tid = String(q.team);
+    const order = LN[q.l] ? [q.l].concat(Object.keys(LN).filter(x => x !== q.l)) : Object.keys(LN);
+    let D = null, team = null;
+    for (const c of order) {
+      const d = await leagueData(c).catch(() => null);
+      if (!d) continue;
+      const row = (d.standings || []).find(r => String(r.team.id) === tid);
+      if (row) { D = d; team = row.team; break; }
+    }
+    if (!D || !team) {
+      el.innerHTML = emptyBox('مش لاقيين الفريق ده في البيانات حالياً.',
+        '<br><br><a class="btn secondary" href="#/analyst">رجوع للبحث</a>');
+      return;
+    }
+
+    const code = D.code || q.l;
+    const ar = arNames()[tid] || '';
+    const T = metrics(D, tid);
+    const form = formOf(D, team.id);
+    const all = (D.matches || []).filter(x => String(x.home.id) === tid || String(x.away.id) === tid);
+    const now = Date.now();
+    const up = all.filter(x => Date.parse(x.date) >= now - 3 * 3600e3).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+    const done = all.filter(x => Date.parse(x.date) < now - 3 * 3600e3).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+    const isFav = (() => { try { return ACC.inFav('k', { id: tid }); } catch (e) { return false; } })();
+
+    const row = (x) => {
+      const home = String(x.home.id) === tid;
+      const opp = home ? x.away : x.home;
+      const mine = home ? x.hg : x.ag, theirs = home ? x.ag : x.hg;
+      const played = x.status === 'FINISHED' && mine != null;
+      const cls = played ? (mine > theirs ? 'won' : mine === theirs ? 'draw' : 'lost') : '';
+      const res = played ? (mine > theirs ? 'ف' : mine === theirs ? 'ت' : 'خ') : '';
+      const d = new Date(x.date);
+      return `<a class="anM" href="#/analyst?l=${encodeURIComponent(code)}&id=${x.id}">
+        <span class="anMDate">${d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}<small>${home ? 'أرضه' : 'بره'}</small></span>
+        <img class="anCrest sm" src="${esc(opp.crest || crestOf(opp.id, 40))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+        <span class="anMName">${esc(opp.name)}</span>
+        ${played ? '<b class="anMScore">' + mine + '-' + theirs + '</b>' : '<b class="anMScore soon">' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + '</b>'}
+        ${res ? '<i class="anRes ' + cls + '">' + res + '</i>' : '<i class="anRes"></i>'}
+        <span class="anGo">حلّل ›</span></a>`;
+    };
+
+    el.innerHTML = `
+      <div class="anTeamHead">
+        <img src="${esc(team.crest || crestOf(tid, 80))}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+        <div class="anTeamMeta">
+          <b>${esc(ar || team.name)}</b>
+          <span class="muted small">${esc(ar ? team.name + ' · ' : '')}${esc(D.nameAr || LN[code] || code)}</span>
+        </div>
+        <button class="anFav${isFav ? ' on' : ''}" type="button" id="anFav" title="${isFav ? 'شيل من المفضلة' : 'ضيف للمفضلة'}">${isFav ? '★' : '☆'}</button>
+      </div>
+
+      <div class="kpis">
+        ${kpi('المركز', T.row ? '#' + T.row.pos : '—')}
+        ${kpi('النقاط', T.row ? T.row.pts : '—', 'green')}
+        ${kpi('أهداف/مباراة', fx(T.gpm))}
+        ${kpi('مستقبلة/مباراة', fx(T.cpm))}
+      </div>
+
+      <div class="stCard" style="margin-top:12px">
+        <div class="stHead">📈 آخر ٥ مباريات <small>${form.length ? 'من الأحدث' : 'مفيش بيانات'}</small></div>
+        <div class="anFormRow">${formChips(form) || '<span class="muted small">—</span>'}</div>
+      </div>
+
+      <div class="stCard">
+        <div class="stHead">📅 المباريات الجاية <small>${up.length}</small></div>
+        <div class="anList">${up.length ? up.slice(0, 8).map(row).join('') : '<p class="muted small" style="margin:0">مفيش مباريات قادمة في البطولة دي.</p>'}</div>
+      </div>
+
+      <div class="stCard">
+        <div class="stHead">🕓 آخر المباريات <small>${done.length}</small></div>
+        <div class="anList">${done.length ? done.slice(0, 10).map(row).join('') : '<p class="muted small" style="margin:0">مفيش مباريات لعبت في البطولة دي.</p>'}</div>
+      </div>
+
+      <div class="stFoot">
+        <a class="btn secondary" style="flex:1" href="#/analyst">🔍 فريق تاني</a>
+        <a class="btn secondary" style="flex:1" href="#/leagues?l=${encodeURIComponent(code)}">🏆 البطولة</a>
+      </div>`;
+
+    $('#anFav', el).onclick = (ev) => {
+      let on = false;
+      try {
+        on = ACC.toggleFav('k', { id: tid, name: team.name, crest: team.crest || crestOf(tid, 40), league: code });
+      } catch (e) { toast('المفضلة محتاجة تسجيل دخول؟'); return; }
+      ev.currentTarget.classList.toggle('on', on);
+      ev.currentTarget.textContent = on ? '★' : '☆';
+      toast(on ? 'اتضاف لمفضلتك ✓' : 'اتشال من المفضلة');
+    };
+  }
+
   screen('analyst', {
-    title: 'محلل الأداء', tab: 'leagues', back: true,
+    title: 'تحليل المباريات', tab: 'more', back: true,
     async render(q, el) {
+      if (q.team && !q.id) return renderTeamView(q, el);
+      if (!q.id && !q.l) return renderHomeView(el);
+      return renderMatchView(q, el);
+    }
+  });
+
+  /* ---------- صفحة تحليل مباراة واحدة ---------- */
+  async function renderMatchView(q, el) {
       const l = LN[q.l] ? q.l : 'PL';
       const D = await leagueData(l);
       const matches = (D && D.matches) || [];
@@ -368,6 +546,11 @@
       };
 
       el.innerHTML = `
+        <div class="anCrumb">
+          <a href="#/analyst">كل الفرق</a> ‹
+          <a href="#/analyst?team=${encodeURIComponent(m.home.id)}&l=${encodeURIComponent(l)}">${esc(m.home.name)}</a> ‹
+          <span>${esc(m.away.name)}</span>
+        </div>
         <div class="stHero">
           <div class="stHeroTop">
             <span class="stBadge">🤖 محلل الأداء</span>
@@ -566,6 +749,5 @@
 
       $('#aiVideo', el).disabled = true;
       toast('اضغط «حلّل المباراة» الأول');
-    }
-  });
+  }
 })();

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build:worker": "bun build worker.js --target browser --format esm --outfile worker.bundle.js",
-    "build:dist": "bun tools/build-dist.mjs",
+    "build:teams": "bun tools/build-teams.mjs",
+    "build:dist": "bun tools/build-teams.mjs && bun tools/build-dist.mjs",
     "build": "bun run build:worker && bun run build:dist",
     "release": "bun tools/release.mjs",
     "verify": "bun tools/check-build.mjs",
